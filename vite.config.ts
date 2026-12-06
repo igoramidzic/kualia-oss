@@ -5,7 +5,9 @@ import angular from '@analogjs/vite-plugin-angular';
 import viteTsConfigPaths from 'vite-tsconfig-paths';
 
 export default defineConfig(({ mode }) => ({
-  plugins: [angular(), viteTsConfigPaths()],
+  // Keep angular() out of the root plugins: inline test projects don't inherit them, and a second
+  // Angular compilation of tsconfig.spec.json here pushes vitest past the default Node heap limit.
+  plugins: [viteTsConfigPaths()],
   test: {
     reporters: ['default'],
     projects: [
