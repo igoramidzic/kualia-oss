@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { computeCost } from './pricing';
+import { computeCost, MODEL_PRICING_USD_PER_1M } from './pricing';
 
 describe('computeCost', () => {
   it('includes Gemini 3.8 Flash replies in spending totals with discounted cached input', () => {
@@ -41,5 +41,19 @@ describe('computeCost', () => {
     expect(result.costCachedInputUsd).toBeCloseTo(0.006, 6);
     expect(result.costOutputUsd).toBeCloseTo(2.5, 6);
     expect(result.costTotalUsd).toBeCloseTo(2.746, 6);
+  });
+
+  it('bills cached tokens at the base input rate when a model has no published cache-read rate', () => {
+    const model = 'test/no-cache-rate';
+    MODEL_PRICING_USD_PER_1M[model] = { input: 1, output: 2 };
+    try {
+      const result = computeCost(model, 1_000_000, 0, 400_000);
+      expect(result.priced).toBe(true);
+      expect(result.costInputUsd).toBeCloseTo(0.6, 6);
+      expect(result.costCachedInputUsd).toBeCloseTo(0.4, 6);
+      expect(result.costTotalUsd).toBeCloseTo(1, 6);
+    } finally {
+      delete MODEL_PRICING_USD_PER_1M[model];
+    }
   });
 });
