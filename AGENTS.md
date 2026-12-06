@@ -42,6 +42,8 @@ For UI review or bug reproduction, `pnpm seed` (while `pnpm dev` runs) loads a s
 
 CI (`.github/workflows/ci.yml`) runs `pnpm check` on every pull request and push to `main`. Before a commit run `pnpm lint`, `pnpm format`, `pnpm typecheck`, `pnpm build`, `pnpm test:ci`, and `pnpm scan:secrets`. `pnpm check` runs the same list in one command (it uses `format:check`, so run `pnpm format` first to apply fixes). Scoped guides defer to this list rather than keeping their own.
 
+To run a single test file, pass the vitest project it belongs to (`web`, `convex`, or `shared-analytics`, defined in `vite.config.ts`), e.g. `pnpm exec vitest run --project convex convex/lib/foo.test.ts`. Without `--project`, vitest also starts the `web` project, which compiles the whole Angular app first and adds about 30 seconds; a `convex` or `shared-analytics` file alone runs in a couple of seconds.
+
 With `pnpm dev` running, `pnpm smoke` runs `scripts/smoke-local.mjs` against the local database: password rejection, token refresh/logout, cross-user isolation, and an export/import round trip. Run it after auth, access, or export changes. After backend changes verify the running local `pnpm dev` pushes successfully and refresh generated types. Verify auth changes with separate users and sessions, including unauthorized access attempts. Use synthetic data only.
 
 Do not run iOS simulators unless explicitly requested for the current task. Archived iOS changes use source review and build-only validation when applicable.
