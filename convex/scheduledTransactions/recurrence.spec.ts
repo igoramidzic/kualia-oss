@@ -118,6 +118,13 @@ describe('dateAtHourInTimezoneMs / computeNextRunAt', () => {
     expect(dateAtHourInTimezoneMs('2026-07-15', 7, 'America/New_York')).toBe(Date.UTC(2026, 6, 15, 11, 0, 0));
   });
 
+  it('uses the post-transition offset on DST change days in America/New_York', () => {
+    // Spring forward at 2am on 2026-03-08: 7am local is already EDT (UTC-4) = 11:00 UTC
+    expect(dateAtHourInTimezoneMs('2026-03-08', 7, 'America/New_York')).toBe(Date.UTC(2026, 2, 8, 11, 0, 0));
+    // Fall back at 2am on 2026-11-01: 7am local is already EST (UTC-5) = 12:00 UTC
+    expect(dateAtHourInTimezoneMs('2026-11-01', 7, 'America/New_York')).toBe(Date.UTC(2026, 10, 1, 12, 0, 0));
+  });
+
   it('falls back to UTC for missing or invalid timezones', () => {
     expect(dateAtHourInTimezoneMs('2026-07-15', 7, undefined)).toBe(Date.UTC(2026, 6, 15, 7, 0, 0));
     expect(dateAtHourInTimezoneMs('2026-07-15', 7, 'Not/AZone')).toBe(Date.UTC(2026, 6, 15, 7, 0, 0));
