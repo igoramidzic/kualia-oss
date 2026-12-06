@@ -67,6 +67,10 @@ describe('buildAppUrl', () => {
     );
   });
 
+  it('falls back to the local dev origin when the explicit base is not http(s)', () => {
+    expect(buildAppUrl('/settings', 'ftp://budget.example.test')).toBe('http://127.0.0.1:4200/settings');
+  });
+
   it('uses the local dev origin by default', () => {
     vi.stubEnv('KUALIA_APP_URL', '');
     expect(buildAppUrl('/abc12345/settings/bank-connections')).toBe(
