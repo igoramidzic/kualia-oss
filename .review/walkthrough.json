@@ -1,0 +1,253 @@
+{
+  "meta": {
+    "schemaVersion": "1.0",
+    "base": {
+      "ref": "origin/main",
+      "sha": "c1b3c83f9cad8726fc1b234e49d84584aeb4d0c4"
+    },
+    "head": {
+      "ref": "add-slash-search-shortcut",
+      "sha": "3fe5ff3925ff01cdd8ead5e9ff02a29bb314f319"
+    },
+    "source": {
+      "mode": "refs"
+    },
+    "title": "Focus the transaction search with \"/\"",
+    "generator": "Claude Code / Claude Fable 5.2 (harness mode, from .review/generate-request.md)",
+    "createdAt": "2026-12-07T17:33:01Z",
+    "request": {
+      "summary": "The user asked for a pull request in this repository that adds \"some feature\", so that the Code Review Helper flow (journal, walkthrough, viewer, questions) can be tried on a real change. The feature was left open; the agent chose a keyboard shortcut: pressing \"/\" on the Transactions page focuses the search box, and the idle search box shows a \"/\" key hint.",
+      "evolution": []
+    }
+  },
+  "overview": {
+    "story": "The Transactions page already had two kinds of page-level keyboard shortcuts in one `document:keydown` listener: Cmd/Ctrl+F to focus the search box, and the keys 1 to 4 to switch filters when the user is not typing. This change adds a third: a bare `/` focuses the search box. To do that safely, the \"is the user typing?\" check moves out of the component into a small shared function with its own tests, and the new shortcut also stays out of the way of Cmd+/ and Ctrl+/ (the command menu) and of open dialogs. So that the shortcut can be discovered, the idle search box shows a `/` key cap on screens from the `sm` breakpoint up, and grows a little to make room for it.\n\nNo backend, schema or dependency changes. Five files: the helper and its test, the page component, its template and its test.",
+    "readingOrder": "The helper comes first because both the old filter keys and the new shortcut depend on it. Then the shortcut itself, which is the behaviour the change is about, then the visible hint, which is the only part that changes layout. The two test steps come last, each naming what it pins down and what it cannot."
+  },
+  "steps": [
+    {
+      "id": "typing-target-helper",
+      "chapter": "The shortcut",
+      "title": "A shared check for \"is the user typing?\"",
+      "anchors": [
+        {
+          "file": "web/src/app/shared/utils/keyboard-target.ts",
+          "startLine": 1,
+          "endLine": 10,
+          "side": "new"
+        },
+        {
+          "file": "web/src/app/pages/transactions/transactions.ts",
+          "startLine": 41,
+          "endLine": 41,
+          "side": "new"
+        },
+        {
+          "file": "web/src/app/pages/transactions/transactions.ts",
+          "startLine": 246,
+          "endLine": 247,
+          "side": "new"
+        }
+      ],
+      "provenance": "journal",
+      "journalRefs": [
+        "D2"
+      ],
+      "why": "D2: the check that keeps single-key shortcuts from firing while the user types now guards two shortcuts on this page, so it moves into `shared/utils/keyboard-target.ts` where it can be tested on its own. The same inline check exists in `pages/planned/planned.ts`, `pages/budget/budget.ts` and, as a private method, in `components/ai-chat/ai-chat-panel.ts`; the journal records leaving those alone to keep the change small.",
+      "how": "`isTypingTarget` takes the `target` of a keyboard event. Anything that is not an `HTMLElement` (the document, the window, `null`) is not a typing target. An element is one when it is content-editable or its tag is `INPUT`, `TEXTAREA` or `SELECT`.\n\nIn the component, the three removed lines cast `event.target` to `HTMLElement` and compared tag names inline; they are replaced by one call. The variable keeps its name, so the existing 1 to 4 filter keys below now go through the helper too.",
+      "contextNotes": [
+        {
+          "topic": "KeyboardEvent.target",
+          "note": "For a key press, `target` is the element that had focus. With nothing focused it is `document.body`. The listener here is registered on `document`, so it sees every key press on the page after it has bubbled up."
+        },
+        {
+          "topic": "isContentEditable",
+          "note": "A DOM property that is true for an element with the `contenteditable` attribute and for everything inside it. Rich-text editors and some inline-edit cells use it instead of `<input>`."
+        }
+      ],
+      "reviewFocus": [
+        "This slightly changes the existing 1 to 4 filter keys: with a native `<select>` focused they no longer switch filters. Before, only `INPUT`, `TEXTAREA` and content-editable elements blocked them. That is probably what a user expects (typing a digit in a select jumps to an option), but it is a behaviour change outside the stated feature.",
+        "An `<input type=\"checkbox\">` or `type=\"button\"` also counts as a typing target, as it did before. Shortcuts therefore do nothing while a checkbox has focus.",
+        "D2 leaves three other copies of this check in place. They differ in small ways (the AI chat one has no `SELECT`), so a later \"replace all copies\" change is not purely mechanical."
+      ]
+    },
+    {
+      "id": "slash-shortcut",
+      "chapter": "The shortcut",
+      "title": "Pressing \"/\" focuses the search box",
+      "anchors": [
+        {
+          "file": "web/src/app/pages/transactions/transactions.ts",
+          "startLine": 229,
+          "endLine": 229,
+          "side": "new"
+        },
+        {
+          "file": "web/src/app/pages/transactions/transactions.ts",
+          "startLine": 250,
+          "endLine": 259,
+          "side": "new"
+        }
+      ],
+      "provenance": "journal",
+      "journalRefs": [
+        "R1",
+        "D1",
+        "D3",
+        "K2"
+      ],
+      "why": "D1: the request left the feature open, and a page-level shortcut next to the existing Cmd/Ctrl+F and 1 to 4 keys is small, real, and needs no backend change. D3: only a bare `/` counts, because Cmd+/ and Ctrl+/ already open the command menu, and a press inside an open dialog is left to the dialog. D3 also records why this lives in the page and not in the app-wide `KeyboardShortcutService`: the page already owns its search shortcuts, and the registry is for commands listed in the shortcuts sheet.",
+      "how": "The new branch sits inside the existing `if (!isTyping)` block, ahead of the number keys. It runs only when the key is `/` and none of Cmd, Ctrl or Alt is held. If the element that received the key is inside something with `role=\"dialog\"`, the handler returns without doing anything. Otherwise it calls `preventDefault()` and the existing `focusSearch()`, which focuses the input through its template reference.\n\nTwo checks that already existed earlier in the same method still apply first: the handler returns immediately while the AI chat panel is capturing shortcuts, and Cmd/Ctrl+F is handled before this point.",
+      "contextNotes": [
+        {
+          "topic": "@HostListener('document:keydown')",
+          "note": "An Angular decorator that subscribes a component method to an event on a global target (here the document) for as long as the component exists. Leaving the Transactions page removes the listener, so the shortcut is page-scoped without any route check."
+        },
+        {
+          "topic": "preventDefault on keydown",
+          "note": "Cancelling the key-down stops the browser from doing what the key normally does: the character is not typed into whatever gets focus during the handler, and in Firefox the \"/\" quick-find bar does not open."
+        },
+        {
+          "topic": "event.key",
+          "note": "`key` is the character the press produces under the active keyboard layout, not the physical key. On a German layout \"/\" is Shift+7 and still arrives as `key === \"/\"`. Shift is deliberately not in the list of rejected modifiers."
+        }
+      ],
+      "reviewFocus": [
+        "K2 (journal): holding the key types slashes into the box. The first key-down is cancelled; the auto-repeat events that follow have the input as their target, count as typing, and insert \"/\". `event.repeat` is not checked. The search strips non-alphanumeric characters before querying, so the effect is cosmetic.",
+        "The dialog check looks at ancestors of the event target only. If a dialog is open while focus sits on `document.body` (for example after clicking the backdrop of a non-modal overlay), \"/\" still focuses the search box behind it. `KeyboardShortcutService` detects open dialogs more broadly (CDK overlay pane, `data-brn-dialog-*` attributes); this handler does not reuse that.",
+        "Popovers and menus are not dialogs. With a dropdown menu open and one of its items focused (a `button` or a `div` with `role=\"menuitem\"`), \"/\" moves focus to the search box and the menu is left open or closes, depending on the component.",
+        "The existing 1 to 4 keys in the same block have no dialog check at all, so they still switch filters behind an open dialog when a button inside it has focus. That is unchanged by this change, but the two neighbours now behave differently.",
+        "The shortcut is not listed in the keyboard shortcuts sheet, which is built from the command registry. Neither are Cmd/Ctrl+F and 1 to 4, so this is consistent, but the only place a user learns about \"/\" is the hint in the next step."
+      ]
+    },
+    {
+      "id": "shortcut-hint",
+      "chapter": "The shortcut",
+      "title": "A \"/\" key cap in the idle search box",
+      "anchors": [
+        {
+          "file": "web/src/app/pages/transactions/transactions.ts",
+          "startLine": 91,
+          "endLine": 93,
+          "side": "new"
+        },
+        {
+          "file": "web/src/app/pages/transactions/transactions.html",
+          "startLine": 24,
+          "endLine": 24,
+          "side": "new"
+        },
+        {
+          "file": "web/src/app/pages/transactions/transactions.html",
+          "startLine": 46,
+          "endLine": 46,
+          "side": "new"
+        },
+        {
+          "file": "web/src/app/pages/transactions/transactions.html",
+          "startLine": 48,
+          "endLine": 57,
+          "side": "new"
+        }
+      ],
+      "provenance": "journal",
+      "journalRefs": [
+        "D4",
+        "K1"
+      ],
+      "why": "D4: a shortcut nobody can discover is not much of a feature, and the create-transaction dialog already shows key caps with the same `.kbd` class. The hint is hidden below the `sm` breakpoint because phones have no \"/\" key and the header is tight there. The idle box grows from `w-24` to `w-32` from `sm` up so that the \"Search...\" placeholder is not clipped by the hint.",
+      "how": "`showSearchShortcutHint` is a computed signal: true while the search box is neither focused nor filled (the inverse of the existing `isSearchExpanded`). The template renders a `<kbd>` after the input while it is true. The key cap carries `hidden sm:inline-flex`, so CSS hides it on narrow screens, and `aria-hidden=\"true\"`, because the input itself now announces the shortcut through `aria-keyshortcuts=\"/\"`.\n\nThe wrapper gets one more conditional class, `sm:w-32`, next to the existing `w-24`: both apply while the box is idle, and the `sm:` one wins from 640px up. When the box is focused or has text, the existing `w-40` applies as before and the hint is removed from the DOM.",
+      "contextNotes": [
+        {
+          "topic": "computed()",
+          "note": "An Angular signal derived from other signals. It re-evaluates only when a signal it read has changed, and a template that reads it re-renders then. No subscription or manual change detection is involved."
+        },
+        {
+          "topic": "[class.sm:w-32]=\"...\"",
+          "note": "An Angular class binding: the class `sm:w-32` is on the element exactly while the expression is true. `sm:` is a Tailwind breakpoint prefix meaning \"from 640px viewport width\". Tailwind finds the class name by scanning the template text, binding syntax included; the built stylesheet was checked for it."
+        },
+        {
+          "topic": "@if in templates",
+          "note": "Angular's built-in control flow. The block's elements are created and destroyed with the condition, as opposed to being hidden with CSS."
+        },
+        {
+          "topic": "aria-keyshortcuts",
+          "note": "An ARIA attribute that tells assistive technology which key activates or focuses an element. It does not create the shortcut; the listener in the previous step does."
+        }
+      ],
+      "reviewFocus": [
+        "K1 (journal): the header was not looked at in a browser. Unit tests, lint, typecheck and the production build passed, and the built CSS contains `sm:w-32`, but nobody has seen the idle box at 128px with the key cap next to the placeholder, in light or dark theme, or at the `sm` and `lg` breakpoints where the filter row moves. Run `pnpm dev` and `pnpm seed` and look before merging.",
+        "The idle box is 32px wider from `sm` up. On `lg` screens it shares the row with the inline filter row, which is `min-w-0 flex-1` and collapses filters when space runs out, so one filter may collapse earlier than before.",
+        "The key cap overrides the padding of the shared `.kbd` class with `px-1 py-0`. `.kbd` is defined in `@layer components` in `web/src/styles.css` and Tailwind utilities sit in a later layer, so the override applies. The hint is therefore a little smaller than the key caps in the create-transaction dialog, which use `.kbd` as it is.",
+        "Between `sm` and a device that has a hardware keyboard there is no relation: a tablet in landscape shows the hint without having a \"/\" key to press. Harmless, but the hint is a width test, not an input-device test."
+      ]
+    },
+    {
+      "id": "tests-helper",
+      "chapter": "Tests",
+      "title": "Unit tests for the typing-target helper",
+      "anchors": [
+        {
+          "file": "web/src/app/shared/utils/keyboard-target.spec.ts",
+          "startLine": 1,
+          "endLine": 26,
+          "side": "new"
+        }
+      ],
+      "provenance": "journal",
+      "journalRefs": [
+        "D2"
+      ],
+      "why": "D2 gives the reason for the helper as \"deserves its own tests\"; this is that test file, placed next to the source as the web guide asks.",
+      "how": "Table-driven cases with `it.each`: `input`, `textarea` and `select` elements are typing targets; `div`, `button` and `a` are not; `null`, `document` and `window` are handled without throwing. The content-editable case sets the `isContentEditable` property directly on a `div`, because the test DOM (jsdom) does not derive it from the attribute.",
+      "contextNotes": [
+        {
+          "topic": "jsdom",
+          "note": "A JavaScript implementation of the DOM that the tests run in instead of a browser. It has elements, events and focus, but no layout and some unimplemented properties, `isContentEditable` among them."
+        }
+      ],
+      "reviewFocus": [
+        "The content-editable test proves that the function reads the property, not that a real `contenteditable` element or a child of one is detected in a browser. That path is untested here and was not tested before either."
+      ]
+    },
+    {
+      "id": "tests-page",
+      "chapter": "Tests",
+      "title": "Component tests for the shortcut and the hint",
+      "anchors": [
+        {
+          "file": "web/src/app/pages/transactions/transactions.spec.ts",
+          "startLine": 7,
+          "endLine": 7,
+          "side": "new"
+        },
+        {
+          "file": "web/src/app/pages/transactions/transactions.spec.ts",
+          "startLine": 382,
+          "endLine": 460,
+          "side": "new"
+        }
+      ],
+      "provenance": "inferred",
+      "journalRefs": [
+        "M1",
+        "M2"
+      ],
+      "why": "The journal only lists this file in its intent map, so the reason is inferred: the repository guide requires tests for behaviour changes, and each rule from D3 and D4 has one test here.",
+      "how": "A helper dispatches a real, cancelable `keydown` event for \"/\" on a chosen target, so the component's document listener runs as it would in the page. The component is attached to `document.body` before each test and removed after it, because `focus()` has no effect on detached elements.\n\nThe cases: a press on the body focuses the search input and is cancelled; a press while another input has focus does nothing; presses with Cmd, Ctrl or Alt do nothing; a press on a button inside a `role=\"dialog\"` element leaves focus where it is; and the hint is in the DOM while the box is idle and gone when it is focused or has text. The one-line import change adds `afterEach`.",
+      "contextNotes": [
+        {
+          "topic": "fixture.detectChanges()",
+          "note": "In Angular component tests the template is re-rendered when the test asks for it. After changing a signal the test calls `detectChanges()` and then inspects the DOM."
+        }
+      ],
+      "reviewFocus": [
+        "Nothing here covers the AI chat case (`aiChat.shouldCaptureShortcuts()` returning true), which is the first check in the handler. The real `AiChatService` is injected and its default lets shortcuts through.",
+        "The \"hidden below `sm`\" behaviour and the wider box are CSS only. jsdom does no layout, so no test can fail if the classes are wrong; see K1.",
+        "Two tests append elements to `document.body` and remove them on their last line. If an assertion before that line fails, the element stays in the document for the following tests. Moving the cleanup into `afterEach` would make failures easier to read.",
+        "The modifier test asserts that focus is not on the search input. It would also pass if the handler threw; `defaultPrevented` being false is the stronger of its two assertions."
+      ]
+    }
+  ],
+  "mechanical": []
+}
