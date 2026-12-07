@@ -21,6 +21,7 @@
           <div
             class="focus-within:border-ring focus-within:ring-ring/50 flex h-7 cursor-text items-center gap-1.5 rounded-md border bg-transparent px-2 text-xs transition-all duration-200 ease-in-out focus-within:ring-[3px]"
             [class.w-24]="!isSearchExpanded()"
+            [class.sm:w-32]="!isSearchExpanded()"
             [class.w-40]="isSearchExpanded()"
             [class.border-transparent]="!isSearchExpanded()"
             [class.border-input]="isSearchExpanded()"
@@ -42,7 +43,18 @@
               (blur)="onSearchBlur()"
               class="placeholder:text-muted-foreground h-full min-w-0 flex-1 bg-transparent text-xs outline-none"
               placeholder="Search..."
+              aria-keyshortcuts="/"
             />
+            @if (showSearchShortcutHint()) {
+              <!-- Hidden below sm: phones have no "/" key to press and the box stays narrow there -->
+              <kbd
+                class="kbd hidden shrink-0 px-1 py-0 sm:inline-flex"
+                aria-hidden="true"
+                data-testid="search-shortcut-hint"
+              >
+                /
+              </kbd>
+            }
             @if (hasSearchQuery()) {
               <button
                 type="button"

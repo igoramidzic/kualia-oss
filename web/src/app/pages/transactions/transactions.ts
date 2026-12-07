@@ -38,6 +38,7 @@ import { AiChatService } from '../../services/ai-chat.service';
 import { TransactionFilterService } from '../../services/transaction-filter.service';
 import { TransactionFilterType, TransactionService } from '../../services/transaction.service';
 import { UndoRedoService } from '../../services/undo-redo.service';
+import { isTypingTarget } from '../../shared/utils/keyboard-target';
 
 @Component({
   selector: 'app-transactions',
@@ -86,6 +87,9 @@ export class TransactionsComponent implements OnInit {
 
   // Input should be expanded when focused or has content
   readonly isSearchExpanded = computed(() => this.isSearchFocused() || this.hasSearchQuery());
+
+  // The "/" key hint is only useful while the search box is idle
+  readonly showSearchShortcutHint = computed(() => !this.isSearchExpanded());
 
   private readonly queryParams = toSignal(this.route.queryParams);
 
@@ -222,6 +226,7 @@ export class TransactionsComponent implements OnInit {
 
   // Keyboard shortcuts:
   // - Cmd+F (Mac) / Ctrl+F (Windows) to focus search
+  // - / to focus search (when not typing in input)
   // - 1, 2, 3, 4 to switch filters (when not typing in input)
   @HostListener('document:keydown', ['$event'])
   onKeyDown(event: KeyboardEvent): void {
@@ -238,11 +243,20 @@ export class TransactionsComponent implements OnInit {
       return;
     }
 
-    // Don't handle number shortcuts if typing in input fields
-    const target = event.target as HTMLElement;
-    const isTyping = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable;
+    // Don't handle single-key shortcuts if typing in input fields
+    const isTyping = isTypingTarget(event.target);
 
     if (!isTyping) {
+      // "/" focuses search. With Cmd/Ctrl it opens the command menu instead, so leave modified presses alone.
+      if (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        // A press inside an open dialog belongs to the dialog; do not pull focus out from under it.
+        if (event.target instanceof Element && event.target.closest('[role="dialog"]')) return;
+        // Also stops the "/" from being typed into the box and Firefox's quick find from opening.
+        event.preventDefault();
+        this.focusSearch();
+        return;
+      }
+
       // Number keys for filter shortcuts
       if (event.key === '1') {
         event.preventDefault();

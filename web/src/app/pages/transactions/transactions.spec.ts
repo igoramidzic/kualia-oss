@@ -4,7 +4,7 @@ import { By } from '@angular/platform-browser';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { HlmSidebarService } from '@spartan-ng/helm/sidebar';
 import { Subject } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ResponsiveFilterRowComponent } from '../../components/budget/responsive-filter-row.component';
 import { TransactionFilterService } from '../../services/transaction-filter.service';
 import { TransactionService, TransactionWithRelations } from '../../services/transaction.service';
@@ -376,6 +376,85 @@ describe('TransactionsComponent', () => {
 
     it('should return transfer filter query params', () => {
       expect(component.transferFilterQueryParams()).toEqual({ filter: 'transfer' });
+    });
+  });
+
+  describe('"/" search shortcut', () => {
+    const searchInput = (): HTMLInputElement =>
+      fixture.nativeElement.querySelector('input[placeholder="Search..."]') as HTMLInputElement;
+
+    const pressSlash = (target: EventTarget, init: KeyboardEventInit = {}): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true, ...init });
+      target.dispatchEvent(event);
+      return event;
+    };
+
+    beforeEach(() => {
+      // focus() only works on elements that are attached to the document
+      document.body.appendChild(fixture.nativeElement);
+    });
+
+    afterEach(() => {
+      fixture.nativeElement.remove();
+    });
+
+    it('focuses the search input and keeps the "/" out of it', () => {
+      const event = pressSlash(document.body);
+
+      expect(document.activeElement).toBe(searchInput());
+      expect(event.defaultPrevented).toBe(true);
+    });
+
+    it('does nothing while the user is typing in another field', () => {
+      const other = document.createElement('input');
+      document.body.appendChild(other);
+      other.focus();
+
+      const event = pressSlash(other);
+
+      expect(document.activeElement).toBe(other);
+      expect(event.defaultPrevented).toBe(false);
+      other.remove();
+    });
+
+    it.each([{ metaKey: true }, { ctrlKey: true }, { altKey: true }])(
+      'leaves modified presses alone (%o)',
+      (modifier) => {
+        const event = pressSlash(document.body, modifier);
+
+        expect(document.activeElement).not.toBe(searchInput());
+        expect(event.defaultPrevented).toBe(false);
+      }
+    );
+
+    it('does not pull focus out of an open dialog', () => {
+      const dialog = document.createElement('div');
+      dialog.setAttribute('role', 'dialog');
+      const button = document.createElement('button');
+      dialog.appendChild(button);
+      document.body.appendChild(dialog);
+      button.focus();
+
+      const event = pressSlash(button);
+
+      expect(document.activeElement).toBe(button);
+      expect(event.defaultPrevented).toBe(false);
+      dialog.remove();
+    });
+
+    it('shows the key hint only while the search box is idle', () => {
+      const hint = () =>
+        fixture.nativeElement.querySelector('[data-testid="search-shortcut-hint"]') as HTMLElement | null;
+      expect(hint()?.textContent?.trim()).toBe('/');
+
+      component.onSearchFocus();
+      fixture.detectChanges();
+      expect(hint()).toBeNull();
+
+      component.onSearchBlur();
+      component.searchQuery.set('coffee');
+      fixture.detectChanges();
+      expect(hint()).toBeNull();
     });
   });
 
