@@ -72,3 +72,8 @@ test('generator rejects invalid input and unknown CSV columns', () => {
   assert.equal(toCsv('plan.csv', [{ year_month: '202601', category_name: 'A, "B"' }]).includes('"A, ""B"""'), true);
   assert.match(localIsoDate(new Date(2026, 0, 5)), /^2026-01-05$/);
 });
+
+test('demo CSV keeps a multiline category name in one quoted field', () => {
+  const csv = toCsv('plan.csv', [{ category_name: 'Home\nRepairs' }]);
+  assert.ok(csv.includes(',"Home\nRepairs",'));
+});
